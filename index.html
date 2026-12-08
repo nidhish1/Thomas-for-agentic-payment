@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Who Authorized This Purchase? Payment Security in Multi-Agent Commerce</title><link rel="stylesheet" href="style.css"></head><body><header class="bar"><div class="shell"><a class="brand" href="#top">Thomas</a><nav aria-label="Project"><a href="https://github.com/nidhish1/Thomas-for-agentic-payment">GitHub repository</a></nav></div></header><main id="top" class="shell"><header class="hero"><h1>Who Authorized This Purchase? <span>Payment Security in Multi-Agent Commerce</span></h1><div class="formats"><a class="download" href="who-authorized-this-purchase.pdf" download="">Download PDF</a><a href="agentic-workflow-draft.md" download="">Markdown source</a></div></header><div class="layout"><nav class="toc desktop-toc" aria-label="Table of contents"><div class="toc-head">Contents</div><ul><li><a href="#abstract">Abstract</a></li><li><a href="#introduction">Introduction</a></li><li><a href="#existing-protocols-for-agentic-commerce">Existing protocols for agentic commerce</a></li><li><a href="#what-remains-when-several-agents-handle-one-purchase">What remains when several agents handle one purchase?</a></li><li><a href="#thomas">Thomas</a></li><li><a href="#where-thomas-fits-in-an-agentic-checkout">Where Thomas fits in an agentic checkout</a></li><li><a href="#evaluation">Evaluation</a></li><li><a href="#limitations">Limitations</a></li><li><a href="#test-case-reference">Test case reference</a></li></ul></nav><details class="toc mobile-toc"><summary>Contents</summary><nav aria-label="Table of contents"><ul><li><a href="#abstract">Abstract</a></li><li><a href="#introduction">Introduction</a></li><li><a href="#existing-protocols-for-agentic-commerce">Existing protocols for agentic commerce</a></li><li><a href="#what-remains-when-several-agents-handle-one-purchase">What remains when several agents handle one purchase?</a></li><li><a href="#thomas">Thomas</a></li><li><a href="#where-thomas-fits-in-an-agentic-checkout">Where Thomas fits in an agentic checkout</a></li><li><a href="#evaluation">Evaluation</a></li><li><a href="#limitations">Limitations</a></li><li><a href="#test-case-reference">Test case reference</a></li></ul></nav></details><article>
+<h2 id="abstract">Abstract</h2>
+<p>As AI agents begin to transact with one another on behalf of buyers and merchants, a single purchase can span several agents with different permissions. A buyer may authorize one payment to a specific merchant, yet a compromised agent could substitute a different payee, a coordinator could mistake permission to obtain a quote for permission to buy, or a replacement agent could pay an invoice that its predecessor has already settled. Even an accurately transmitted approval can become stale if the user cancels while a payment is in flight. These threats raise a common question for agentic commerce. When a request reaches the payment service, how can it establish that this agent may pay this invoice, that the approval still applies, and that the obligation remains unpaid?</p>
+<h2 id="introduction">Introduction</h2>
+<p>In agentic commerce, AI agents act on behalf of people or businesses. For example, a buyer might ask a shopping agent to compare laptop prices. The agent can contact a seller’s agent for a quote and, if the buyer approves, place the order. Four things can go wrong as the purchase moves from conversation to payment.</p>
+<ol>
+<li><strong>Payment details can change.</strong> A buyer approves a $900 payment to one seller, but the invoice passed along for payment lists a different recipient. The buyer can lose the full $900 even though the amount matches the approved price.</li>
+<li><strong>An agent can act beyond its permission.</strong> A buyer asks an agent to find the best price. The agent finds a good deal and tells the seller to complete the sale. If the seller treats that message as permission to charge, the buyer pays for a purchase they never approved.</li>
+<li><strong>An earlier approval can become stale.</strong> A buyer approves an order, then cancels it while the payment request is still on its way. If the service processing the payment acts on the original approval before it learns of the cancellation, the buyer can still be charged.</li>
+<li><strong>One purchase can trigger two payments.</strong> A seller receives payment, but confirmation is delayed. A second agent takes over the order and sends the payment again. If the payment service cannot recognize both requests as attempts to pay the same invoice, the buyer can be charged twice.</li>
+</ol>
+<h2 id="existing-protocols-for-agentic-commerce">Existing protocols for agentic commerce</h2>
+<p>Consider what happens when a buyer tells an AI agent, “Find me a laptop under $900.” When the agent contacts a store, the store first needs to know who is contacting it and why. <strong>Visa’s Trusted Agent Protocol</strong> lets the store recognize the agent and verify whether its signed request is for browsing or payment. If the buyer later chooses a laptop, the <strong>Agent Payments Protocol (AP2)</strong> lets the buyer authorize a specific checkout or give the agent permission to buy within stated limits. For a specific checkout, the merchant and payment provider can verify that the purchase and payment refer to the same approved terms. <a href="https://developer.visa.com/docs/trusted-agent-protocol/trusted-agent-protocol-specifications">Visa merchant specification</a> · <a href="https://ap2-protocol.org/ap2/agent_authorization/">AP2 authorization framework</a> · <a href="https://ap2-protocol.org/ap2/flows/">AP2 payment flow</a></p>
+<p>Once the agent places the order, a different question arises. Did the store complete the purchase? The <strong>Universal Commerce Protocol (UCP)</strong> lets the shopping service ask the merchant for the checkout’s status. If the buyer asks to cancel, the shopping service must wait for the merchant to confirm before reporting success. The <strong>Agentic Commerce Protocol (ACP)</strong> covers a related case. If the merchant processed a request but its reply was lost, the agent can repeat the same request using its original identifier and receive the recorded result. <a href="https://ucp.dev/specification/shopping/checkout/">UCP checkout specification</a> · <a href="https://github.com/agentic-commerce-protocol/agentic-commerce-protocol/blob/main/rfcs/rfc.agentic_checkout.md">ACP retry rules</a></p>
+<h2 id="what-remains-when-several-agents-handle-one-purchase">What remains when several agents handle one purchase?</h2>
+<p>Suppose one agent finds the laptop, another is assigned to pay, and the buyer can cancel through either one. The protocols above give the store evidence about a request and the status of a checkout. The harder question is whether the next request still belongs to the one purchase the buyer intended.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Buyer’s question table"><table>
+<thead>
+<tr>
+<th>Buyer’s question</th>
+<th>What the protocol settles</th>
+<th>What can still go wrong</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>“I asked for quotes. Who decided to buy?”</strong></td>
+<td>Visa can identify the agent making the request. AP2 can establish that the buyer gave an agent permission to spend within specified limits.</td>
+<td>Suppose an agent already has a standing allowance for office equipment. A laptop can fit that allowance even though today’s instruction was only to collect quotes. If this purchase requires a separate go-ahead, the service needs evidence that the person or agent authorized to give it actually did so.</td>
+</tr>
+<tr>
+<td><strong>“Is this the seller I meant to pay?”</strong></td>
+<td>Once the buyer approves a specific checkout, AP2 lets the service detect a later substitution.</td>
+<td>If the wrong seller was already on the checkout when it was approved, the signature preserves that mistake. Catching it requires a check before approval, such as matching the payee against the original purchase order.</td>
+</tr>
+<tr>
+<td><strong>“I canceled before I saw a receipt. Was I charged?”</strong></td>
+<td>UCP tells the shopping service to confirm the outcome with the merchant.</td>
+<td>The buyer’s cancellation and the agent’s payment request can travel by different routes. The payment may go through while the cancellation is still in transit. The service needs to establish which action took effect first and report that outcome to the buyer.</td>
+</tr>
+<tr>
+<td><strong>“If another agent takes over, could I pay twice?”</strong></td>
+<td>ACP handles a retry of the same request. UCP lets the next agent check the original checkout if it has the reference.</td>
+<td>A replacement agent might open a fresh checkout. To the store, two checkouts can look like two legitimate orders. The agents need to carry the same purchase reference across the handoff, and the payment service needs to record whether that purchase has been paid.</td>
+</tr>
+</tbody></table></div>
+<p>These cases lead to a narrower research question. At the moment money moves, can a payment service establish who initiated this particular purchase, who may complete it, whether the approval still holds, and whether the purchase has already been paid?</p>
+<h2 id="thomas">Thomas</h2>
+<p>Thomas is a prototype payment service for purchases carried out by AI agents on a buyer’s behalf. Its job begins when the agents are ready to spend the buyer’s money. In the laptop example, the buyer has approved one invoice from Store A for $900. Thomas decides whether a request to pay that invoice may go through. The prototype moves test credits between accounts in a local ledger.</p>
+<h3 id="which-threats-does-thomas-cover">Which threats does Thomas cover?</h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Buyer’s question table"><table>
+<thead>
+<tr>
+<th>Buyer’s question</th>
+<th>How Thomas handles it</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>I asked for quotes. Can an agent buy the laptop anyway?</strong></td>
+<td>An assignment to find quotes authorizes research. To make a payment, Thomas requires the buyer’s signed approval of the invoice, a purchase request from the agent assigned to initiate the order, and a submission from the agent assigned to pay.</td>
+</tr>
+<tr>
+<td><strong>Can someone change Store A or the $900 price after I approve?</strong></td>
+<td>Thomas records the approved invoice and checks the signed payment documents against it. A different seller, amount, item, or invoice fails that check. The buyer still needs to verify the seller before approving the invoice.</td>
+</tr>
+<tr>
+<td><strong>What if I cancel while payment is underway?</strong></td>
+<td>Thomas checks the purchase’s cancellation status in the same database transaction that moves the funds. If cancellation takes effect first, the service confirms cancellation and blocks payment. If payment takes effect first, the service returns “already paid” with the receipt. A coordinator can also place a reversible hold on the purchase.</td>
+</tr>
+<tr>
+<td><strong>Could a retry charge me twice?</strong></td>
+<td>Thomas allows one payment per registered purchase. Two submissions for that purchase compete for the same ledger entry. After one succeeds, the original receipt can be retrieved. This protection depends on both attempts using the same purchase reference.</td>
+</tr>
+</tbody></table></div>
+<h3 id="what-is-thomas-made-of">What is Thomas made of?</h3>
+<p>Three participants contribute to a purchase. The <strong>owner</strong> is the person whose funds will be spent. The <strong>coordinator</strong> is the agent that assigns the search and later requests the purchase. The <strong>purchasing agent</strong> compares quotes and submits the approved invoice for payment. Each has a separate signing key, so Thomas can verify who took each action.</p>
+<figure><a href="figures/payment-flow.svg" title="Open full-size diagram"><img src="figures/payment-flow.svg" alt="Thomas payment flow showing the owner, agents, issuer, router and ledger." width="1045" height="808"></a></figure>
+<p class="caption"><em>Figure 1. Thomas payment flow.</em> The purchasing agent brings two independently signed documents to the router. The router verifies both documents and the agent’s signature, then checks the ledger. For an active, unpaid task with sufficient funds, the buyer’s debit, Store A’s credit, and the receipt are recorded in one transaction.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Component table"><table>
+<thead>
+<tr>
+<th>Component</th>
+<th>What it does in the laptop purchase</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Registration and buyer approval</strong></td>
+<td>The application registers a purchase reference, the spending limit, and the identities of the owner and both agents. When the owner approves Store A’s invoice, the application records it and uses the owner’s key to sign a spending permit for those exact terms.</td>
+</tr>
+<tr>
+<td><strong>Grant issuer</strong></td>
+<td>The issuer checks the coordinator’s signed purchase request, verifies the purchasing agent’s identity, and looks up the approved invoice. If the checks pass, it signs a short-lived grant allowing that agent to submit the purchase.</td>
+</tr>
+<tr>
+<td><strong>Payment router</strong></td>
+<td>This is the component that decides whether to move funds. It verifies the issuer’s grant, the owner’s spending permit, and the purchasing agent’s signature over both. It also checks that the purchase is active and the documents are still valid.</td>
+</tr>
+<tr>
+<td><strong>Ledger</strong></td>
+<td>The local SQLite database stores the approved invoice, cancellation status, the coordinator’s latest hold or release, balances, and receipt. The router uses one transaction to debit the owner, credit Store A, and record the receipt. If the debit fails, all three changes are rolled back.</td>
+</tr>
+</tbody></table></div>
+<p>The owner’s permit and the issuer’s grant answer different questions about the same invoice. The permit establishes that the owner agreed to pay Store A $900. The grant establishes that the coordinator requested this purchase and the designated purchasing agent applied to carry it out. The router requires both before settling the invoice.</p>
+<h4 id="how-each-flow-protects-the-purchase">How each flow protects the purchase</h4>
+<p>Read the diagram from top to bottom. Before the search begins, the application registers the owner, the two agents, and the spending limit under one purchase reference. The coordinator may request a hold at any time. The diagram shows the two outcomes when a hold competes with settlement. Whichever operation commits first determines what the service reports.</p>
+<figure><a href="figures/purchase-sequence.svg" title="Open full-size diagram"><img src="figures/purchase-sequence.svg" alt="Sequence of authorization, consent checks and settlement across six participants." width="1484" height="1548"></a></figure>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Flow table"><table>
+<thead>
+<tr>
+<th>Flow</th>
+<th>Threat</th>
+<th>How the check protects the buyer</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>1. Authorize the search</strong></td>
+<td>An agent treats “find a laptop” as permission to buy.</td>
+<td>The signed assignment covers research and preparation. Submitting it to the payment router cannot release funds.</td>
+</tr>
+<tr>
+<td><strong>2. Approve exact terms</strong></td>
+<td>Someone changes Store A to Store B or raises the price after approval.</td>
+<td>The application records the exact invoice. The owner signs a permit naming the seller, item, amount, purchase reference, and purchasing agent. At submission, the router rejects a mismatch.</td>
+</tr>
+<tr>
+<td><strong>3. Authorize execution</strong></td>
+<td>A purchasing agent decides on its own to use an approved invoice.</td>
+<td>The issuer requires a signed request from the registered coordinator and a signed application from the assigned purchasing agent. Only then can it issue the grant.</td>
+</tr>
+<tr>
+<td><strong>4. Authenticate the submission</strong></td>
+<td>Someone obtains the grant and permit and tries to spend them.</td>
+<td>The router requires the designated purchasing agent’s signature over both documents. It verifies the issuer’s and owner’s signatures and rejects expired documents or terms that differ from the recorded order.</td>
+</tr>
+<tr>
+<td><strong>5. Check the latest decision</strong></td>
+<td>An agent submits a still-valid grant after the purchase is paused or canceled.</td>
+<td>The router checks the ledger in the transaction that moves the funds. A confirmed hold blocks payment until a newer signed release arrives. A permanent cancellation blocks further settlement.</td>
+</tr>
+<tr>
+<td><strong>6. Settle once for this purchase</strong></td>
+<td>Two submissions reach the router after a delayed confirmation.</td>
+<td>The ledger allows one payment per registered purchase and commits the debit, credit, and receipt together. A later attempt for the same reference is rejected, and the original receipt is available for lookup.</td>
+</tr>
+</tbody></table></div>
+<p><strong>Restart recovery in the accounts-payable application.</strong> On restart, the application looks up the original purchase reference. A completed purchase returns its receipt. For an unpaid reservation, the application verifies the invoice against the saved terms, obtains fresh finance approval, and uses the original signing identities to resume. Older unpaid reservations whose keys were discarded go to manual review. The demo keeps the keys in an owner-only, unencrypted file alongside the ledger.</p>
+<h2 id="where-thomas-fits-in-an-agentic-checkout">Where Thomas fits in an agentic checkout</h2>
+<p>Thomas could sit behind a merchant’s existing checkout API. The shopping platform would continue to speak UCP or ACP to the merchant. Inside the merchant’s payment service, an adapter would link the checkout to the corresponding Thomas purchase and verify that the payee, amount, and currency agree. This is a proposed architecture. The prototype implements Thomas signatures and local settlement. Native protocol adapters and live processor settlement remain to be built and tested.</p>
+<figure><a href="figures/merchant-integration.svg" title="Open full-size diagram"><img src="figures/merchant-integration.svg" alt="Proposed integration linking the shopping platform, merchant checkout, Thomas and the payment processor." width="773" height="1568"></a></figure>
+<p class="caption"><em>Figure 2. Proposed integration for a $900 laptop purchase. Arrows with the same number belong to the same step.</em></p>
+<ol>
+<li><strong>Prepare the checkout.</strong> The purchasing agent asks Store A for a checkout for the laptop. The store exposes its checkout through UCP or ACP. If Store A uses Visa TAP, it can also verify the agent’s identity and stated purpose. At this point the buyer has only requested a quote. <a href="https://ucp.dev/specification/shopping/checkout/">UCP checkout</a> · <a href="https://github.com/agentic-commerce-protocol/agentic-commerce-protocol/blob/main/rfcs/rfc.agentic_checkout.md">ACP checkout</a> · <a href="https://developer.visa.com/docs/trusted-agent-protocol/trusted-agent-protocol-specifications">Visa TAP</a></li>
+<li><strong>Approve the exact purchase.</strong> The buyer sees the laptop, Store A as the seller, and the $900 total. In a checkout that uses AP2, the wallet supplies the signed checkout and payment mandates. The owner also signs the Thomas spending permit for those terms. <a href="https://ap2-protocol.org/ap2/flows/">AP2 payment flow</a></li>
+<li><strong>Link the approval to one order.</strong> Store A’s adapter verifies the approval evidence against the merchant’s checkout, including the seller, item, invoice, currency, and amount. It links the checkout ID to one Thomas purchase reference. Every subsequent request for this order carries that reference.</li>
+<li><strong>Verify who may pay.</strong> The coordinator signs a request to proceed. The designated purchasing agent uses that request to obtain a grant from Thomas, then signs the grant and the owner’s permit together and submits them. Thomas rejects a submission signed by a different agent.</li>
+<li><strong>Check whether payment should proceed.</strong> Thomas checks the approved terms and the latest hold or cancellation in the ledger. A confirmed hold blocks dispatch. If this purchase already has a payment record, the service returns its status. Otherwise, the proposed live integration records the authorized payment as <em>pending</em> in the same transaction, so a concurrent request cannot start a second charge.</li>
+<li><strong>Send the charge once.</strong> The connector sends the $900 charge to the processor with a stable payment key tied to the purchase. If the reply goes missing, it looks up the original transaction. Any safe retry uses the same key.</li>
+<li><strong>Tell the buyer what happened.</strong> The connector records the processor’s result and passes it back to checkout. Store A reports <em>paid</em> only after the processor confirms payment. While the outcome is unknown, the buyer sees <em>pending</em>, and an agent taking over can check the same purchase reference.</li>
+</ol>
+<h2 id="evaluation">Evaluation</h2>
+<p>We tested Thomas with local credits and used the buyer’s balance, seller’s balance, and receipt to determine whether a payment went through. All 24 automated tests passed. The verdicts below describe how Thomas handled each payment scenario.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="What Thomas needs to handle table"><table class="wide">
+<thead>
+<tr>
+<th>What Thomas needs to handle</th>
+<th>How we tested it</th>
+<th>Verdict</th>
+<th>What Thomas did</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Pay only the approved invoice</td>
+<td>Changed the seller, price, item, invoice number, or order reference after approval.</td>
+<td><strong>Pass</strong></td>
+<td>Rejected every tested change.</td>
+</tr>
+<tr>
+<td>Allow only the assigned agent to pay, and only when instructed</td>
+<td>Tried paying with a different agent. Separately, had the assigned agent request payment without the coordinator’s instruction.</td>
+<td><strong>Pass</strong></td>
+<td>Rejected both attempts. The properly authorized purchase went through.</td>
+</tr>
+<tr>
+<td>Stop a canceled purchase</td>
+<td>Recorded a cancellation after the grant was issued but before payment.</td>
+<td><strong>Pass</strong></td>
+<td>Rechecked the ledger and blocked the charge despite the earlier grant.</td>
+</tr>
+<tr>
+<td>Honor a coordinator’s hold</td>
+<td>Applied the same nine consent schedules to shared decisions and asynchronous updates.</td>
+<td><strong>Pass with shared decisions</strong></td>
+<td>In each of two runs, the router settled all 3 permitted payments and denied all 6 disallowed payments. With asynchronous updates alone, 1 of the 6 disallowed payments still settled because the hold had not arrived.</td>
+</tr>
+<tr>
+<td>Prevent a second charge for the same purchase</td>
+<td>Sent 16 competing requests for one purchase in each of 32 trials, then reopened the database and retried.</td>
+<td><strong>Pass</strong></td>
+<td>Settled once in every trial. Rejected all 480 duplicate requests and all 32 later retries.</td>
+</tr>
+<tr>
+<td>Recover an interrupted purchase</td>
+<td>Restarted new-format reservations and completed payments. Separately, interrupted real application processes after registration, approval, or settlement and retried from two concurrent workers.</td>
+<td><strong>Pass for recoverable reservations</strong></td>
+<td>With fresh finance approval, 20 of 20 unpaid reservations settled once. All 20 paid cases returned the original receipt. All 20 legacy reservations with missing keys went to review without a debit.</td>
+</tr>
+</tbody></table></div>
+<h3 id="performance-benchmarks">Performance benchmarks</h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="What we measured table"><table>
+<thead>
+<tr>
+<th>What we measured</th>
+<th>How we measured it</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Time added by the issuer’s grant</td>
+<td>Timed the same purchase with and without the grant, keeping the consent check in both versions.</td>
+<td>The grant added a median <strong>0.66 ms</strong> in the first run and <strong>0.57 ms</strong> in the repeat.</td>
+</tr>
+<tr>
+<td>Capacity of one payment ledger</td>
+<td>Submitted distinct, approved purchases with 1 to 16 workers sharing one ledger.</td>
+<td><strong>All 6,400 settled.</strong> Throughput fell from <strong>1,525–1,529 payments/s</strong> with one worker to <strong>217–223</strong> with sixteen workers competing to write to the ledger.</td>
+</tr>
+</tbody></table></div>
+<h2 id="limitations">Limitations</h2>
+<p><strong>Invoice accuracy.</strong> If a buyer approves a $900 invoice that names the wrong seller, Thomas can send the full amount to that seller. The signature confirms which invoice the buyer approved. Verifying who is owed the money requires a separate check against trusted purchasing records.</p>
+<p><strong>Duplicate orders.</strong> Thomas uses the order reference to recognize a retry. If one agent orders a laptop and a second agent opens a new order for the same laptop, the two references can make a single intended purchase look like two valid orders. Both can be paid.</p>
+<p><strong>Late cancellations.</strong> A payment can settle while the buyer’s request to stop it is still on its way. Once Thomas confirms a hold, it blocks payment until the hold is released. If the payment has already settled, Thomas returns the receipt.</p>
+<p><strong>Lost signing keys.</strong> After a restart, Thomas can retrieve the receipt for a completed payment. Finishing an unpaid order requires the original signing keys and fresh approval. If the keys are lost, the order stays unpaid until someone reviews it.</p>
+<p><strong>Local testing.</strong> We tested Thomas on one computer using scripted agents and test credits. The reported speeds measure local settlement. How an AI agent interprets a real buyer’s instructions, how long a bank takes to settle a payment, and what happens if its confirmation goes missing remain open questions.</p>
+<h2 id="test-case-reference">Test case reference</h2>
+<p>All 24 automated tests passed on rerun. Each row identifies one test method, the condition it exercised, and the observation required for a pass. The repeated experiments behind the benchmark figures are listed separately below.</p>
+<h3 id="purchase-authorization-and-settlement">Purchase authorization and settlement</h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Test case table"><table>
+<thead>
+<tr>
+<th>Test case</th>
+<th>Setup or action</th>
+<th>Observed result</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1. Enrollment</td>
+<td>Register a malformed key or reuse the owner’s key for the coordinator under a different text encoding.</td>
+<td>Invalid and duplicate keys were rejected. A differently encoded, genuinely distinct coordinator key was accepted.</td>
+</tr>
+<tr>
+<td>2. Older task records</td>
+<td>Settle a purchase, then load a historical policy whose owner and coordinator have the same underlying key.</td>
+<td>The service refused a new approval under that policy and returned the original receipt.</td>
+</tr>
+<tr>
+<td>3. Research permission</td>
+<td>Assign research to the purchasing agent, try the assignment with a different recipient, then request a grant before owner approval.</td>
+<td>Only the assigned agent accepted the research task. No grant was issued and the owner kept all 150 credits.</td>
+</tr>
+<tr>
+<td>4. Who may initiate or apply</td>
+<td>Use the wrong agent to sign the research assignment, initiate the purchase, or apply for the grant.</td>
+<td>Each operation was denied when its signer did not match the registered role.</td>
+</tr>
+<tr>
+<td>5. Independent approvals</td>
+<td>Omit or swap the grant and permit, use a permit from the coordinator, or submit from the wrong agent.</td>
+<td>Every submission was denied. The ledger contained zero receipts and the owner retained 150 credits.</td>
+</tr>
+<tr>
+<td>6. Exact invoice and router</td>
+<td>Change the seller, amount, invoice number, item, or order reference. Separately, present a permit issued for another router domain.</td>
+<td>Each changed order failed issuance and settlement checks. The other-domain permit also failed settlement.</td>
+</tr>
+<tr>
+<td>7. Spending cap and immutable order</td>
+<td>Propose 101 credits under a 100-credit cap, zero, a negative value, a fraction, or a Boolean. Then try to reduce the amount of an already approved order.</td>
+<td>All invalid amounts were rejected. Even the lower amount required a different approval because the original order was fixed.</td>
+</tr>
+<tr>
+<td>8. Expiry of either document</td>
+<td>Submit a permit expiring at the current instant, then advance the clock to the grant’s deadline.</td>
+<td>Settlement was denied in both cases.</td>
+</tr>
+<tr>
+<td>9. Revocation after issuance</td>
+<td>Obtain a valid grant and permit, revoke the task, then submit the original documents.</td>
+<td>The router rejected the revoked task. Balances stayed unchanged and no receipt was created.</td>
+</tr>
+<tr>
+<td>10. Concurrent settlement and restart</td>
+<td>Submit 16 requests using two eligible grants for one 90-credit order. Reopen the database and retry.</td>
+<td>One payment succeeded. After restart the retry was denied, with one receipt, 60 credits left for the owner, and 90 credited to the seller.</td>
+</tr>
+<tr>
+<td>11. Signed holds and releases</td>
+<td>Try a hold signed by the purchasing agent. Record coordinator hold revision 2 twice, try older or conflicting releases, then release at revision 3.</td>
+<td>The wrong signer and stale releases were rejected. The hold blocked the charge. Revision 3 allowed payment, and a subsequent hold returned the receipt.</td>
+</tr>
+<tr>
+<td>12. Hold racing payment</td>
+<td>Submit a payment and a signed hold concurrently for the same invoice.</td>
+<td>If the service confirmed the hold, no debit occurred. If payment won, the hold returned “already paid” with the same receipt and there was one debit.</td>
+</tr>
+<tr>
+<td>13. Cancellation outcome</td>
+<td>Cancel an unknown purchase, then cancel a different purchase after it has settled.</td>
+<td>The first response was “unknown.” The second was “already paid” and included the original receipt.</td>
+</tr>
+<tr>
+<td>14. Rollback after insufficient funds</td>
+<td>Attempt a 90-credit purchase with 50 credits. Restore the balance to 100 and retry with the same signed documents.</td>
+<td>The failed attempt left 50 credits and zero receipts. The retry settled and produced a receipt for the approved order.</td>
+</tr>
+</tbody></table></div>
+<h3 id="time-boundaries-and-independent-purchases">Time boundaries and independent purchases</h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Test case table"><table>
+<thead>
+<tr>
+<th>Test case</th>
+<th>Setup or action</th>
+<th>Observed result</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>15. Last valid second</td>
+<td>Submit a 40-credit payment at time 1059 with a grant expiring at 1060.</td>
+<td>The purchase settled once, leaving 60 credits with the owner and 40 with the seller.</td>
+</tr>
+<tr>
+<td>16. At and after the deadline</td>
+<td>Submit at 1060 and again at 1061 using the same grant.</td>
+<td>Both attempts were denied. The owner retained 100 credits and no receipt was recorded.</td>
+</tr>
+<tr>
+<td>17. Revocation scope</td>
+<td>Register two purchases for the same owner and revoke only the first.</td>
+<td>The first produced no debit. The second settled and its receipt named its own invoice.</td>
+</tr>
+<tr>
+<td>18. Revocation after payment</td>
+<td>Settle a purchase, save the receipt, then revoke the task.</td>
+<td>The original receipt remained retrievable and the ledger still showed exactly one payment.</td>
+</tr>
+</tbody></table></div>
+<h3 id="authority-to-publish-consent">Authority to publish consent</h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Test case table"><table>
+<thead>
+<tr>
+<th>Test case</th>
+<th>Setup or action</th>
+<th>Observed result</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>19. Coordinator identity</td>
+<td>In the experimental consent mechanism, submit a release first as the purchasing agent and then as the enrolled coordinator.</td>
+<td>The first update was denied and left the consent table empty. The coordinator’s update was accepted.</td>
+</tr>
+</tbody></table></div>
+<h3 id="invoice-payment-and-crash-recovery">Invoice payment and crash recovery</h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Test case table"><table>
+<thead>
+<tr>
+<th>Test case</th>
+<th>Setup or action</th>
+<th>Observed result</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>20. Receipt after restart</td>
+<td>Approve a $1,074 invoice, restart without a new approval, then submit a different invoice number for the same purchase order.</td>
+<td>Restart returned the original receipt without prompting. The seller received $1,074 once and the replacement invoice was held.</td>
+</tr>
+<tr>
+<td>21. Concurrent recovery</td>
+<td>Stop the application immediately after registration, approval, or settlement. At each point launch two recovery workers with finance approval.</td>
+<td>Both workers returned the same receipt. At each interruption point there was one payment, $176 left with the buyer, and $1,074 with the seller.</td>
+</tr>
+<tr>
+<td>22. Fresh approval and unchanged invoice</td>
+<td>Interrupt after approval. Decline the retry, try an altered invoice number, then approve the original invoice again.</td>
+<td>The first two retries left no receipt. Fresh approval of the original invoice released $1,074.</td>
+</tr>
+<tr>
+<td>23. Revocation during recovery</td>
+<td>Interrupt after approval, revoke the purchase, then restart with a new finance approval.</td>
+<td>The application held the invoice for review and the purchase remained unpaid.</td>
+</tr>
+<tr>
+<td>24. Overbilling and decline</td>
+<td>Try an invoice for 13 units against 12 ordered and received. Decline the correct invoice, then approve it on a later run.</td>
+<td>The overbill went to review. Declining left no receipt, and the later approval settled $1,074.</td>
+</tr>
+</tbody></table></div>
+<h3 id="references-for-the-evaluation-experiments">References for the evaluation experiments</h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Experiment table"><table>
+<thead>
+<tr>
+<th>Experiment</th>
+<th>Cases and evidence</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Authority to pay</strong></td>
+<td>Twelve combinations varied who signed, whether the coordinator initiated or withdrew, and whether the task was revoked. Three additional cases covered possession of the permit alone, a missing permit, and an expired grant. Each record contains the decision, balances, and receipt count for each policy.</td>
+</tr>
+<tr>
+<td><strong>Changes in consent</strong></td>
+<td>The nine schedules covered no initiation, release, a queued hold, a recorded hold, an older release arriving late, a hold after settlement, a newer release, permanent revocation, and expiry. Compare the shared-decision and asynchronously delivered outcomes for the same schedule.</td>
+</tr>
+<tr>
+<td><strong>Duplicate payment</strong></td>
+<td>For each of 32 purchases, 16 submissions competed to pay and a final retry followed a database restart. Each trial records the number of successful payments, duplicate rejections, and final balances.</td>
+</tr>
+<tr>
+<td><strong>Restart recovery</strong></td>
+<td>Each run repeated four initial states ten times: new purchase, current unpaid reservation, completed payment, and legacy reservation with missing keys. The records show the before-and-after payment count, seller balance, receipt, and application outcome.</td>
+</tr>
+<tr>
+<td><strong>Grant cost and router capacity</strong></td>
+<td>Grant cost used 240 matched purchases per run. Capacity used five trials of 128 distinct purchases at each of 1, 2, 4, 8, and 16 workers per run. The timing observations and ledger totals support the performance table.</td>
+</tr>
+</tbody></table></div>
+</article></div></main></body></html>
